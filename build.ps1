@@ -67,8 +67,11 @@ $DocsPath = Join-Path $PSScriptRoot 'docs/help'
 $ChangelogPath = Join-Path $PSScriptRoot 'CHANGELOG.md'
 $RepoUrl = 'https://github.com/deanlongstaff/GOV.UK.Notify'
 
+# renovate: datasource=nuget depName=Pester
 $PesterMinimum = [version]'5.5.0'
+# renovate: datasource=nuget depName=PSScriptAnalyzer
 $AnalyzerMinimum = [version]'1.21.0'
+# renovate: datasource=nuget depName=platyPS
 $PlatyPSMinimum = [version]'0.14.2'
 
 function Install-BuildDependency {
