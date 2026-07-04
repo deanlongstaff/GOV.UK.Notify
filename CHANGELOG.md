@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-07-04
+
+### Changed
+
+- The module now ships as a single compiled `GOV.UK.Notify.psm1` instead of dot-sourcing the
+  individual function files at import time. This gives faster module import and simpler code-signing
+  (one file to verify rather than many). The source layout (one function per file) is unchanged; the
+  build now compiles those files into the single root module.
+
 ## [1.0.0] - 2026-06-28
 
 ### Added
@@ -27,5 +36,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pester test suite, PSScriptAnalyzer configuration, GitHub Actions CI/CD, an automated release
   workflow, and documentation.
 
-[Unreleased]: https://github.com/deanlongstaff/GOV.UK.Notify/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/deanlongstaff/GOV.UK.Notify/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/deanlongstaff/GOV.UK.Notify/releases/tag/v1.0.1
 [1.0.0]: https://github.com/deanlongstaff/GOV.UK.Notify/releases/tag/v1.0.0
