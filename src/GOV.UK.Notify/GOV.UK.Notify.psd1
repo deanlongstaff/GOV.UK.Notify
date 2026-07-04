@@ -1,6 +1,6 @@
 @{
     RootModule           = 'GOV.UK.Notify.psm1'
-    ModuleVersion        = '1.0.0'
+    ModuleVersion        = '1.0.1'
     GUID                 = 'a97bbf02-57b9-4133-9b37-9cf3a4cc5131'
     Author               = 'Dean Longstaff'
     CompanyName          = 'Dean Longstaff'

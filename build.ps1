@@ -13,7 +13,7 @@
       - Test    (default) runs Analyze then the Pester suite.
       - Analyze runs PSScriptAnalyzer.
       - Docs    regenerates the Markdown help under docs/help.
-      - Build   stages the module (with compiled external help) to the output folder.
+      - Build   compiles the source into a single-file module (with external help) in the output folder.
       - Bump    increases the module version and updates the changelog.
       - Publish builds and publishes the module to the PowerShell Gallery.
 
@@ -164,6 +164,58 @@ function Build-ExternalHelp {
     Write-Host "External help compiled to $DestinationEnUs."
 }
 
+function Build-RootModule {
+    param([Parameter(Mandatory)][string]$DestinationPsm1)
+
+    # -- Sort by name for a deterministic, cross-platform build order (matches PoshCode/ModuleBuilder).
+    $Private = @(Get-ChildItem -Path (Join-Path $SourcePath 'Private/*.ps1') -ErrorAction SilentlyContinue | Sort-Object Name)
+    $Public = @(Get-ChildItem -Path (Join-Path $SourcePath 'Public/*.ps1') -ErrorAction SilentlyContinue | Sort-Object Name)
+
+    $Builder = [System.Text.StringBuilder]::new()
+
+    # -- Header + module-scoped session context (helpers rely on it, so it must be declared first).
+    [void]$Builder.AppendLine(@'
+<#
+    GOV.UK.Notify root module.
+
+    GENERATED FILE - DO NOT EDIT.
+    Compiled from the per-function source files under src/GOV.UK.Notify/Private and
+    src/GOV.UK.Notify/Public by build.ps1. Edit those files, then re-run:
+        pwsh -File ./build.ps1 -Task Build
+#>
+
+# -- Module-scoped session context. Populated by Connect-GovUKNotify and read by the API helpers.
+$script:GovUKNotifyContext = $null
+'@)
+
+    # -- Inline every function (private first so public functions can call them), wrapped in region
+    #    markers naming the source file so errors, breakpoints and folding stay traceable.
+    foreach ($File in @($Private + $Public)) {
+        $Relative = 'src/{0}/{1}/{2}' -f $ModuleName, $File.Directory.Name, $File.Name
+        $Content = (Get-Content -Path $File.FullName -Raw).TrimEnd()
+
+        [void]$Builder.AppendLine()
+        [void]$Builder.AppendLine("#region $Relative")
+        [void]$Builder.AppendLine($Content)
+        [void]$Builder.AppendLine("#endregion $Relative")
+    }
+
+    # -- Export only the public functions (one function per file, named after the file).
+    [void]$Builder.AppendLine()
+    [void]$Builder.AppendLine('Export-ModuleMember -Function @(')
+    foreach ($Name in ($Public.BaseName | Sort-Object)) {
+        [void]$Builder.AppendLine("    '$Name'")
+    }
+    [void]$Builder.AppendLine(')')
+
+    # -- Write UTF-8 with BOM (read identically by PS 5.1 and 7) with normalised LF endings for a
+    #    deterministic, signable artifact.
+    $Text = ($Builder.ToString() -replace "`r`n", "`n")
+    [System.IO.File]::WriteAllText($DestinationPsm1, $Text, [System.Text.UTF8Encoding]::new($true))
+
+    Write-Host "Compiled $($Private.Count) private + $($Public.Count) public function file(s) into $DestinationPsm1."
+}
+
 function Invoke-Build {
     Write-Host "Validating manifest $ManifestPath..."
     Test-ModuleManifest -Path $ManifestPath | Out-Null
@@ -174,8 +226,20 @@ function Invoke-Build {
     }
     New-Item -ItemType Directory -Path $StagePath -Force | Out-Null
 
-    Write-Host "Staging module to $StagePath..."
-    Copy-Item -Path (Join-Path $SourcePath '*') -Destination $StagePath -Recurse -Force
+    Write-Host "Compiling module to $StagePath..."
+
+    # -- Compile all functions into one root module: best load performance and one signature/CRL
+    #    check when signed. See PoshCode/ModuleBuilder 'ship your module as one big file'.
+    Build-RootModule -DestinationPsm1 (Join-Path $StagePath "$ModuleName.psm1")
+
+    # -- Copy the manifest as-is; RootModule already points at the compiled psm1.
+    Copy-Item -Path $ManifestPath -Destination $StagePath -Force
+
+    # -- Carry across any static help content (e.g. about_*.help.txt).
+    $SourceEnUs = Join-Path $SourcePath 'en-US'
+    if (Test-Path $SourceEnUs) {
+        Copy-Item -Path $SourceEnUs -Destination $StagePath -Recurse -Force
+    }
 
     Build-ExternalHelp -DestinationEnUs (Join-Path $StagePath 'en-US')
 
